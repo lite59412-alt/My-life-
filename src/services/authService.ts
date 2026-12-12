@@ -1,122 +1,43 @@
-import { isFirebaseConfigured } from '../firebase';
+import { doc, setDoc } from "firebase/firestore";
+import { db } from "../firebase";
 
-export interface AuthUser {
+export interface UserProfile {
   name: string;
   email: string;
   loginDate: string;
 }
 
-export const AUTH_STORAGE_KEY = 'mylife_manager_auth_user_v1';
+const STORAGE_KEY = "mylife_user";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-export function validateLoginInput(
-  name: string,
-  email: string
-): { valid: boolean; error?: string } {
-  const cleanName = name.trim();
-  const cleanEmail = email.trim().toLowerCase();
-
-  if (cleanName.length < 2) {
-    return { valid: false, error: 'Please enter your full name.' };
-  }
-
-  if (!cleanEmail) {
-    return { valid: false, error: 'Please enter your Gmail address.' };
-  }
-
-  if (!EMAIL_PATTERN.test(cleanEmail)) {
-    return {
-      valid: false,
-      error: 'Please enter a valid email address (e.g., name@gmail.com).',
-    };
-  }
-
-  return { valid: true };
-}
-
-/**
- * Logs in the user and persists their profile locally.
- * Structured so Firebase Auth & Firestore sync can be plugged in without UI changes.
- */
-export function loginUser(name: string, email: string): AuthUser {
-  const cleanName = name.trim();
-  const cleanEmail = email.trim().toLowerCase();
-
-  const user: AuthUser = {
-    name: cleanName,
-    email: cleanEmail,
+export const loginUser = async (name: string, email: string): Promise<UserProfile> => {
+  const userData: UserProfile = {
+    name: name.trim(),
+    email: email.trim().toLowerCase(),
     loginDate: new Date().toISOString(),
   };
 
+  // Phone me local save (fast offline open ke liye)
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+
+  // Firebase Firestore me save
   try {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
-  } catch {
-    // Safe localStorage fallback
+    await setDoc(doc(db, "users", userData.email), userData, { merge: true });
+  } catch (err) {
+    console.error("Firebase sync failed:", err);
   }
 
-  // TODO: Connect Firebase Firestore/Auth here
-  // When Firebase is enabled in `src/firebase.ts`, sync the user profile to Firestore:
-  // if (isFirebaseConfigured()) {
-  //   import('firebase/firestore').then(({ doc, setDoc, serverTimestamp }) => {
-  //     setDoc(
-  //       doc(firestoreDb, 'users', cleanEmail),
-  //       { name: cleanName, email: cleanEmail, lastLoginAt: serverTimestamp() },
-  //       { merge: true }
-  //     ).catch(() => {});
-  //   });
-  // }
-  void isFirebaseConfigured;
+  return userData;
+};
 
-  return user;
-}
-
-/**
- * Returns the currently logged-in user from localStorage, or null if not logged in.
- */
-export function getCurrentUser(): AuthUser | null {
+export const getCurrentUser = (): UserProfile | null => {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AuthUser>;
-    if (
-      typeof parsed?.name === 'string' &&
-      parsed.name.trim().length > 0 &&
-      typeof parsed?.email === 'string' &&
-      EMAIL_PATTERN.test(parsed.email.trim())
-    ) {
-      return {
-        name: parsed.name.trim(),
-        email: parsed.email.trim().toLowerCase(),
-        loginDate:
-          typeof parsed.loginDate === 'string'
-            ? parsed.loginDate
-            : new Date().toISOString(),
-      };
-    }
-    return null;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
+};
 
-  // TODO: Connect Firebase Firestore/Auth here
-  // Subscribe to `onAuthStateChanged(firebaseAuth, ...)` and hydrate profile from `users/{uid}` in Firestore.
-}
-
-/**
- * Logs out the current user and clears the local session.
- * Keeps all routines, notes, and money records safely intact on the device.
- */
-export function logoutUser(): void {
-  try {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-  } catch {
-    // Safe localStorage fallback
-  }
-
-  // TODO: Connect Firebase Firestore/Auth here
-  // When Firebase Auth is enabled, also call:
-  // if (isFirebaseConfigured()) {
-  //   signOut(firebaseAuth).catch(() => {});
-  // }
-}
+export const logoutUser = (): void => {
+  localStorage.removeItem(STORAGE_KEY);
+};
