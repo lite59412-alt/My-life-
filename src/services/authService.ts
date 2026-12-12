@@ -1,63 +1,80 @@
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 
-export interface UserProfile {
+export interface AuthUser {
   name: string;
   email: string;
   loginDate: string;
+  loggedInAt: string;
 }
 
-export type AuthUser = UserProfile;
+export type UserProfile = AuthUser;
 
-const STORAGE_KEY = "mylife_user";
+const STORAGE_KEY = 'mylife_user';
 
-export const validateLoginInput = (name: string, email: string): string | null => {
+export function validateLoginInput(
+  name: string,
+  email: string
+): { valid: boolean; error?: string } {
   const trimmedName = name.trim();
   const trimmedEmail = email.trim().toLowerCase();
 
-  if (!trimmedName) {
-    return "Please enter your full name.";
+  if (!trimmedName || trimmedName.length < 2) {
+    return {
+      valid: false,
+      error: 'Please enter your full name (at least 2 characters).',
+    };
   }
-  if (trimmedName.length < 2) {
-    return "Name must be at least 2 characters long.";
-  }
+
   if (!trimmedEmail) {
-    return "Please enter your Gmail address.";
+    return {
+      valid: false,
+      error: 'Please enter your Gmail address.',
+    };
   }
+
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(trimmedEmail)) {
-    return "Please enter a valid email address.";
+    return {
+      valid: false,
+      error: 'Please enter a valid Gmail address.',
+    };
   }
-  return null;
-};
 
-export const loginUser = (name: string, email: string): UserProfile => {
-  const userData: UserProfile = {
+  return { valid: true };
+}
+
+export function loginUser(name: string, email: string): AuthUser {
+  const now = new Date().toISOString();
+  const userData: AuthUser = {
     name: name.trim(),
     email: email.trim().toLowerCase(),
-    loginDate: new Date().toISOString(),
+    loginDate: now,
+    loggedInAt: now,
   };
 
-  // LocalStorage me turant save (offline fast login ke liye)
+  // Device me save (turant login ke liye)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
 
-  // Background me Firebase Firestore me save
-  setDoc(doc(db, "users", userData.email), userData, { merge: true }).catch((err) => {
-    console.error("Firebase sync failed:", err);
-  });
+  // Firebase Firestore me sync
+  setDoc(doc(db, 'users', userData.email), userData, { merge: true }).catch(
+    (err) => {
+      console.error('Firebase sync failed:', err);
+    }
+  );
 
   return userData;
-};
+}
 
-export const getCurrentUser = (): UserProfile | null => {
+export function getCurrentUser(): AuthUser | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
   } catch {
     return null;
   }
-};
+}
 
-export const logoutUser = (): void => {
+export function logoutUser(): void {
   localStorage.removeItem(STORAGE_KEY);
-};
+}
