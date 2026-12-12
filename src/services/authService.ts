@@ -7,24 +7,44 @@ export interface UserProfile {
   loginDate: string;
 }
 
+export type AuthUser = UserProfile;
+
 const STORAGE_KEY = "mylife_user";
 
-export const loginUser = async (name: string, email: string): Promise<UserProfile> => {
+export const validateLoginInput = (name: string, email: string): string | null => {
+  const trimmedName = name.trim();
+  const trimmedEmail = email.trim().toLowerCase();
+
+  if (!trimmedName) {
+    return "Please enter your full name.";
+  }
+  if (trimmedName.length < 2) {
+    return "Name must be at least 2 characters long.";
+  }
+  if (!trimmedEmail) {
+    return "Please enter your Gmail address.";
+  }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(trimmedEmail)) {
+    return "Please enter a valid email address.";
+  }
+  return null;
+};
+
+export const loginUser = (name: string, email: string): UserProfile => {
   const userData: UserProfile = {
     name: name.trim(),
     email: email.trim().toLowerCase(),
     loginDate: new Date().toISOString(),
   };
 
-  // Phone me local save (fast offline open ke liye)
+  // LocalStorage me turant save (offline fast login ke liye)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
 
-  // Firebase Firestore me save
-  try {
-    await setDoc(doc(db, "users", userData.email), userData, { merge: true });
-  } catch (err) {
+  // Background me Firebase Firestore me save
+  setDoc(doc(db, "users", userData.email), userData, { merge: true }).catch((err) => {
     console.error("Firebase sync failed:", err);
-  }
+  });
 
   return userData;
 };
