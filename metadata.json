@@ -1,0 +1,6 @@
+{
+  "name": "MyLife Manager",
+  "description": "Mobile-first personal manager for shift-based routines, investment reminders, location-aware notes, and lending tracker.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
