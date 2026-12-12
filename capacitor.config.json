@@ -1,0 +1,11 @@
+{
+  "appId": "com.lifemanagement.app",
+  "appName": "Life Management",
+  "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#2563EB"
+    }
+  }
+}
